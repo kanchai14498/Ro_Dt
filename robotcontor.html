@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Robot Remote - ESP8266</title>
+  <style>
+    :root{
+      --bg:#0f1720;
+      --card:#0b1220;
+      --accent:#22c55e;
+      --muted:#94a3b8;
+      --btn:#1f2937;
+      --danger:#ef4444;
+      --glass: rgba(255,255,255,0.03);
+    }
+    html,body{
+      height:100%;
+      margin:0;
+      font-family: "Inter", Roboto, Arial, sans-serif;
+      background: linear-gradient(180deg,#071028 0%, #07132a 100%);
+      color:#e6eef8;
+    }
+    .app {
+      max-width:980px;
+      margin:16px auto;
+      padding:16px;
+      box-sizing:border-box;
+    }
+
+    .header{
+      display:flex;
+      gap:12px;
+      align-items:center;
+      margin-bottom:12px;
+    }
+    .brand {
+      display:flex;
+      flex-direction:column;
+    }
+    .brand h1{
+      margin:0;
+      font-size:18px;
+      letter-spacing:0.2px;
+    }
+    .brand p{
+      margin:0;
+      font-size:12px;
+      color:var(--muted);
+    }
+
+    .grid {
+      display:grid;
+      grid-template-columns: 1fr 360px;
+      gap:16px;
+    }
+
+    /* video / stream card */
+    .card {
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:12px;
+      padding:12px;
+      box-shadow: 0 6px 18px rgba(2,6,23,0.6);
+      border:1px solid rgba(255,255,255,0.03);
+    }
+    .stream {
+      width:100%;
+      height:420px;
+      background:var(--glass);
+      border-radius:8px;
+      overflow:hidden;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+    .stream img {
+      width:100%;
+      height:100%;
+      object-fit:cover;
+      display:block;
+    }
+    .info {
+      margin-top:8px;
+      display:flex;
+      justify-content:space-between;
+      gap:8px;
+      align-items:center;
+      font-size:13px;
+      color:var(--muted);
+    }
+
+    /* control column */
+    .controls {
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+
+    .status {
+      font-size:13px;
+      color:var(--muted);
+    }
+
+    /* controller panel */
+    .controller {
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      align-items:center;
+    }
+
+    .pad {
+      width:320px;
+      max-width:100%;
+      aspect-ratio:1/1;
+      background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));
+      border-radius:12px;
+      display:grid;
+      grid-template-columns:1fr 1fr 1fr;
+      grid-template-rows:1fr 1fr 1fr;
+      gap:10px;
+      padding:10px;
+      place-items:center;
+    }
+
+    .pad button {
+      width:86px;
+      height:56px;
+      border-radius:10px;
+      border:0;
+      background:var(--btn);
+      color:#e6eef8;
+      font-weight:600;
+      box-shadow: 0 6px 14px rgba(2,6,23,0.6);
+      cursor:pointer;
+      user-select:none;
+      transition: transform .06s ease, box-shadow .06s ease;
+    }
+    .pad button:active{ transform:translateY(2px) scale(.99); }
+
+    .btn-forward{ grid-column:2/3; grid-row:1/2; width:120px; height:64px; }
+    .btn-left{ grid-column:1/2; grid-row:2/3; }
+    .btn-stop{ grid-column:2/3; grid-row:2/3; background:var(--danger); }
+    .btn-right{ grid-column:3/4; grid-row:2/3; }
+    .btn-back{ grid-column:2/3; grid-row:3/4; width:120px; height:64px; }
+
+    .speed-panel {
+      width:100%;
+      display:flex;
+      gap:8px;
+      align-items:center;
+    }
+    .speed-value {
+      min-width:72px;
+      text-align:center;
+      font-weight:700;
+      color:var(--accent);
+    }
+    input[type="range"]{
+      -webkit-appearance:none;
+      appearance:none;
+      height:6px;
+      background:rgba(255,255,255,0.06);
+      border-radius:8px;
+      outline:none;
+    }
+    input[type="range"]::-webkit-slider-thumb{
+      -webkit-appearance:none;
+      width:18px;height:18px;border-radius:50%;
+      background:var(--accent);box-shadow:0 4px 10px rgba(34,197,94,0.24);
+    }
+
+    .footer-row {
+      display:flex;
+      gap:8px;
+      justify-content:space-between;
+      align-items:center;
+      margin-top:10px;
+      font-size:13px;
+      color:var(--muted);
+    }
+
+    .small {
+      font-size:12px;color:var(--muted);
+    }
+
+    /* responsive */
+    @media (max-width:880px){
+      .grid{ grid-template-columns:1fr; }
+      .stream{ height:320px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="brand">
+        <h1>Robot Remote</h1>
+        <p>ESP8266 Motor (L293D) • ESP32-CAM stream</p>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- left: stream -->
+      <div class="card">
+        <div class="stream" id="streamBox">
+          <!-- เปลี่ยน esp32CamIp ในสคริปต์ด้านล่าง -->
+          <img id="camStream" alt="Camera stream" src="" />
+        </div>
+        <div class="info">
+          <div class="small">Stream from: <span id="camIpText"></span></div>
+          <div class="small" id="connectionHint">Status: ready</div>
+        </div>
+      </div>
+
+      <!-- right: controls -->
+      <div class="card controls">
+        <div class="status">
+          <div>
+            ESP8266 IP:
+            <input id="espIpInput" type="text" style="width:130px" />
+            <button id="saveIpBtn" style="margin-left:4px;">Save</button>
+            <strong id="espIpText"></strong>
+          </div>
+          <div id="lastResp" class="small">Last: none</div>
+        </div>
+
+        <div class="controller">
+          <div class="pad" id="pad">
+            <button class="btn-forward" data-cmd="/forward">Forward</button>
+            <button class="btn-left" data-cmd="/left">Left</button>
+            <button class="btn-stop" data-cmd="/stop"></button>
+            <button class="btn-right" data-cmd="/right">Right</button>
+            <button class="btn-back" data-cmd="/backward">Backward</button>
+          </div>
+
+          <div class="speed-panel">
+            <div style="flex:1">
+              <label class="small" for="speedRange">Speed</label>
+              <input id="speedRange" type="range" min="0" max="1023" step="1" value="800" />
+            </div>
+            <div class="speed-value" id="speedValue">800</div>
+          </div>
+
+          <div class="footer-row">
+            <div class="small">Tap buttons or use keyboard (W/A/S/D)</div>
+            <div>
+              <button id="reconnectBtn" style="background:none;border:1px solid rgba(255,255,255,0.04);color:var(--muted);padding:6px;border-radius:8px;cursor:pointer;">Reconnect</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =================== เปลี่ยนค่า IP ให้ตรงกับของคุณ ===================
+    // const esp8266Ip = "192.168.0.101";     // <-- ลบหรือคอมเมนต์บรรทัดนี้
+    let esp8266Ip = localStorage.getItem('esp8266Ip') || "192.168.0.101";
+    const esp32CamIp = "";    // <-- เปลี่ยนเป็น IP ของ ESP32-CAM
+    // ====================================================================
+
+    // helper: update UI elements
+    document.getElementById('espIpInput').value = esp8266Ip;
+    document.getElementById('espIpText').textContent = esp8266Ip;
+    document.getElementById('espIpInput').addEventListener('input', (e) => {
+      esp8266Ip = e.target.value.trim();
+      document.getElementById('espIpText').textContent = esp8266Ip;
+    });
+    document.getElementById('saveIpBtn').addEventListener('click', () => {
+      esp8266Ip = document.getElementById('espIpInput').value.trim();
+      localStorage.setItem('esp8266Ip', esp8266Ip);
+      document.getElementById('espIpText').textContent = esp8266Ip;
+    });
+
+    document.getElementById('camIpText').textContent = esp32CamIp;
+    const camImg = document.getElementById('camStream');
+    camImg.src = `http://${esp32CamIp}/stream`; // ใช้ stream endpoint ของ ESP32-CAM
+
+    const lastRespEl = document.getElementById('lastResp');
+    const connectionHint = document.getElementById('connectionHint');
+    const speedRange = document.getElementById('speedRange');
+    const speedValueEl = document.getElementById('speedValue');
+
+    // abortable fetch with timeout
+    async function fetchWithTimeout(url, opts = {}, ms = 3000) {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), ms);
+      try {
+        const res = await fetch(url, { signal: controller.signal, ...opts });
+        clearTimeout(id);
+        return res;
+      } catch (err) {
+        clearTimeout(id);
+        throw err;
+      }
+    }
+
+async function sendCmd(path, showToast=false) { // ปิด alert เป็น default
+  const url = `http://${esp8266Ip}${path}`;
+  console.debug("sendCmd", url);
+  try {
+    const res = await fetchWithTimeout(url, { method: 'GET' }, 2500);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    lastRespEl.textContent = `Last: ${path} → ${res.status}`;
+    connectionHint.textContent = 'Status: OK';
+    return true;
+  } catch (err) {
+    console.warn('sendCmd failed', err);
+    lastRespEl.textContent = `Last: ${path} → ERROR`;
+    connectionHint.textContent = 'Status: connection error';
+    return false;
+  }
+}
+
+
+    // attach button handlers (touch-friendly)
+document.querySelectorAll('[data-cmd]').forEach(btn => {
+  btn.addEventListener('touchstart', async (e) => {
+    e.preventDefault();
+    const path = e.currentTarget.getAttribute('data-cmd');
+    await fetch(`http://${esp8266Ip}${path}?state=pressed`);
+  }, {passive:false});
+
+  btn.addEventListener('touchend', async (e) => {
+    e.preventDefault();
+    const path = e.currentTarget.getAttribute('data-cmd');
+    await fetch(`http://${esp8266Ip}${path}?state=released`);
+  }, {passive:false});
+
+  // สำหรับ click แบบ mouse
+  btn.addEventListener('mousedown', async (e)=>{
+    const path = e.currentTarget.getAttribute('data-cmd');
+    await fetch(`http://${esp8266Ip}${path}?state=pressed`);
+  });
+  btn.addEventListener('mouseup', async (e)=>{
+    const path = e.currentTarget.getAttribute('data-cmd');
+    await fetch(`http://${esp8266Ip}${path}?state=released`);
+  });
+});
+
+
+    // keyboard controls (W/A/S/D or Arrow keys)
+    window.addEventListener('keydown', (ev) => {
+      const k = ev.key.toLowerCase();
+      if (k === 'w' || ev.key === 'ArrowUp') sendCmd('/forward');
+      if (k === 's' || ev.key === 'ArrowDown') sendCmd('/backward');
+      if (k === 'a' || ev.key === 'ArrowLeft') sendCmd('/left');
+      if (k === 'd' || ev.key === 'ArrowRight') sendCmd('/right');
+      if (k === ' ') sendCmd('/stop');
+    });
+
+    // speed slider (debounced)
+    let speedTimeout = null;
+    function sendSpeed(val) {
+      sendCmd(`/speed?val=${val}`, false);
+    }
+    speedRange.addEventListener('input', (e) => {
+      const v = e.target.value;
+      speedValueEl.textContent = v;
+      if (speedTimeout) clearTimeout(speedTimeout);
+      speedTimeout = setTimeout(() => sendSpeed(v), 220);
+    });
+
+    // reconnect button: reload stream + ping esp8266
+    document.getElementById('reconnectBtn').addEventListener('click', async () => {
+      camImg.src = `http://${esp32CamIp}/stream?rand=${Date.now()}`; // reload stream
+      connectionHint.textContent = 'Status: reconnecting...';
+      await sendCmd('/'); // ping root
+    });
+
+    // initial ping to check connection
+    (async () => {
+      try {
+        await sendCmd('/');
+      } catch (e) {
+        console.debug('Initial ping failed', e);
+      }
+    })();
+  </script>
+
+  <script type="module">
+  // Import the functions you need from the SDKs you need
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js";
+  import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-database.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-analytics.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyA4JBY_d7_jREe8kbgPNk_g6q6yiN3Mfw4",
+    authDomain: "robotik-1cc6d.firebaseapp.com",
+    projectId: "robotik-1cc6d",
+    storageBucket: "robotik-1cc6d.firebasestorage.app",
+    messagingSenderId: "640473787809",
+    appId: "1:640473787809:web:3ff9f42e74acd4b7c0efe0",
+    measurementId: "G-QM27XJ7KXY"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const analytics = getAnalytics(app);
+</script>
+</body>
+</html>

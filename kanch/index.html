@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Robot Remote (Firebase v12)</title>
+<style>
+  body { font-family: sans-serif; margin: 20px; text-align: center; }
+  button { padding: 16px 24px; margin: 8px; font-size: 18px; width: 120px; }
+  #status { margin-top: 20px; font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>Robot Remote (Firebase)</h1>
+
+<div>
+  <button id="btnForward">Forward</button><br>
+  <button id="btnLeft">Left</button>
+  <button id="btnStop">Stop</button>
+  <button id="btnRight">Right</button><br>
+  <button id="btnBackward">Backward</button>
+</div>
+
+<div id="status">Robot status: --</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js";
+import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA4JBY_d7_jREe8kbgPNk_g6q6yiN3Mfw4",
+  authDomain: "robotik-1cc6d.firebaseapp.com",
+  databaseURL: "https://robotik-1cc6d-default-rtdb.firebaseio.com",
+  projectId: "robotik-1cc6d",
+  storageBucket: "robotik-1cc6d.appspot.com",
+  messagingSenderId: "640473787809",
+  appId: "1:640473787809:web:3ff9f42e74acd4b7c0efe0",
+  measurementId: "G-QM27XJ7KXY"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+function sendCommand(cmd) {
+  set(ref(db, 'robot/command'), cmd);
+}
+
+const statusEl = document.getElementById('status');
+onValue(ref(db, 'robot/status'), snapshot => {
+  statusEl.textContent = 'Robot status: ' + snapshot.val();
+});
+
+// Hold-to-Run W/A/S/D
+function setupButton(btnId, cmd) {
+  const btn = document.getElementById(btnId);
+  btn.addEventListener('mousedown', () => sendCommand(cmd));
+  btn.addEventListener('mouseup', () => sendCommand('stop'));
+  btn.addEventListener('touchstart', () => sendCommand(cmd));
+  btn.addEventListener('touchend', () => sendCommand('stop'));
+}
+
+setupButton('btnForward','forward');
+setupButton('btnBackward','backward');
+setupButton('btnLeft','left');
+setupButton('btnRight','right');
+document.getElementById('btnStop').addEventListener('click', () => sendCommand('stop'));
+</script>
+
+</body>
+</html>
